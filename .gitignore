@@ -1,0 +1,19 @@
+# Dependencias de Node.js
+node_modules/
+
+# Archivos de entorno y credenciales (CRÍTICO para mitigar Riesgo R2)
+.env
+.env.*
+# Ignorar llaves descargadas de Firebase y Google Cloud Vision
+*firebase*.json
+*gcloud*.json
+*credentials*.json
+*key*.json
+
+# Entornos de desarrollo (WebStorm y VS Code)
+.idea/
+.vscode/
+
+# Archivos de sistema operativo (Mac/Windows)
+.DS_Store
+Thumbs.db
