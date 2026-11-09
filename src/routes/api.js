@@ -1,12 +1,12 @@
 const express = require('express');
 const router = express.Router();
-const { processPrescription } = require('../controllers/ocrController');
+const multer = require('multer');
+const ocrController = require('../controllers/ocrController');
 
-// Rutas de OCR
-router.post('/ocr/process', processPrescription);
+// Configuramos multer para guardar la imagen temporalmente en la memoria RAM
+const upload = multer({ storage: multer.memoryStorage() });
 
-// Rutas de Usuarios (Placeholders para la siguiente fase)
-router.post('/auth/register', (req, res) => res.send('Endpoint de registro (Próximamente)'));
-router.get('/medications', (req, res) => res.send('Lista de medicamentos activos (Próximamente)'));
+// Creamos la ruta POST. El nombre del campo que enviaremos será 'image'
+router.post('/ocr/process', upload.single('image'), ocrController.processPrescription);
 
 module.exports = router;
