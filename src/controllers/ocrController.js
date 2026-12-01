@@ -1,31 +1,53 @@
-// Comentamos la importación real de Google Cloud por ahora para evitar cobros
-// const vision = require('@google-cloud/vision');
-// const client = new vision.ImageAnnotatorClient();
+const { createWorker } = require('tesseract.js');
+
+let workerPromise;
+let recognitionQueue = Promise.resolve();
+
+function getOcrWorker() {
+    if (!workerPromise) {
+        workerPromise = createWorker('spa').catch((error) => {
+            workerPromise = undefined;
+            throw error;
+        });
+    }
+    return workerPromise;
+}
+
+function recognizeInOrder(worker, imageBuffer) {
+    const job = recognitionQueue.then(() => worker.recognize(imageBuffer));
+    recognitionQueue = job.then(() => undefined, () => undefined);
+    return job;
+}
 
 const processPrescription = async (req, res) => {
+    if (!req.file || !Buffer.isBuffer(req.file.buffer) || req.file.buffer.length === 0) {
+        return res.status(400).json({ error: 'No se detectó ninguna imagen en la petición.' });
+    }
+
+    console.log('Imagen recibida para OCR. Tamaño:', req.file.size, 'bytes.');
+
     try {
-        // Validar que la petición incluya una imagen
-        if (!req.file) {
-            return res.status(400).json({ error: 'No se detectó ninguna imagen en la petición.' });
+        const worker = await getOcrWorker();
+        let result;
+
+        try {
+            result = await recognizeInOrder(worker, req.file.buffer);
+        } catch (error) {
+            console.warn('Tesseract no pudo leer texto de la imagen:', error.message);
+            return res.status(422).json({ text: '' });
         }
 
-        console.log("📸 Imagen recibida correctamente. Tamaño:", req.file.size, "bytes.");
-        console.log("Simulando procesamiento de Google Cloud Vision API...");
+        const text = typeof result?.data?.text === 'string' ? result.data.text.trim() : '';
+        if (!/[A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ]/.test(text)) {
+            console.warn('No se encontró texto legible en la imagen.');
+            return res.status(422).json({ text: '' });
+        }
 
-        // Simulamos el tiempo de respuesta del servidor (1.5 segundos)
-        setTimeout(() => {
-            const simulatedText = "HOSPITAL MÉRIDA\n\nPaciente: Broca\nFecha: 08 de Noviembre de 2026\n\nRx:\n- Paracetamol 500mg\nTomar 1 tableta cada 8 horas en caso de dolor.\n\n- Loratadina 10mg\nTomar 1 tableta cada 24 horas por 5 días.\n\nFirma del Médico Responsable.";
-
-            // Responder al cliente (Postman o tu futura app móvil)
-            res.status(200).json({
-                message: 'Lectura OCR exitosa (MODO SIMULADO)',
-                text: simulatedText
-            });
-        }, 1500);
-
+        console.log('OCR completado. Caracteres reconocidos:', text.length);
+        return res.status(200).json({ text });
     } catch (error) {
         console.error('Error crítico en OCR:', error);
-        res.status(500).json({ error: 'Ocurrió un error al procesar la receta médica.' });
+        return res.status(500).json({ error: 'Ocurrió un error al procesar la receta médica.' });
     }
 };
 
