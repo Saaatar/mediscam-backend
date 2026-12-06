@@ -1,23 +1,6 @@
-const { createWorker } = require('tesseract.js');
+const { ImageAnnotatorClient } = require('@google-cloud/vision');
 
-let workerPromise;
-let recognitionQueue = Promise.resolve();
-
-function getOcrWorker() {
-    if (!workerPromise) {
-        workerPromise = createWorker('spa').catch((error) => {
-            workerPromise = undefined;
-            throw error;
-        });
-    }
-    return workerPromise;
-}
-
-function recognizeInOrder(worker, imageBuffer) {
-    const job = recognitionQueue.then(() => worker.recognize(imageBuffer));
-    recognitionQueue = job.then(() => undefined, () => undefined);
-    return job;
-}
+const visionClient = new ImageAnnotatorClient();
 
 const processPrescription = async (req, res) => {
     if (!req.file || !Buffer.isBuffer(req.file.buffer) || req.file.buffer.length === 0) {
@@ -27,21 +10,10 @@ const processPrescription = async (req, res) => {
     console.log('Imagen recibida para OCR. Tamaño:', req.file.size, 'bytes.');
 
     try {
-        const worker = await getOcrWorker();
-        let result;
-
-        try {
-            result = await recognizeInOrder(worker, req.file.buffer);
-        } catch (error) {
-            console.warn('Tesseract no pudo leer texto de la imagen:', error.message);
-            return res.status(422).json({ text: '' });
-        }
-
-        const text = typeof result?.data?.text === 'string' ? result.data.text.trim() : '';
-        if (!/[A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ]/.test(text)) {
-            console.warn('No se encontró texto legible en la imagen.');
-            return res.status(422).json({ text: '' });
-        }
+        const [result] = await visionClient.documentTextDetection({
+            image: { content: req.file.buffer }
+        });
+        const text = result.fullTextAnnotation?.text?.trim() || '';
 
         console.log('OCR completado. Caracteres reconocidos:', text.length);
         return res.status(200).json({ text });

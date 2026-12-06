@@ -1,7 +1,7 @@
 const { db } = require('../config/firebase');
 
 function medicationCollection(uid) {
-    return db.collection('users').doc(uid).collection('meds');
+    return db.collection('users').doc(uid).collection('medications');
 }
 
 function normalizeMedication(input) {
